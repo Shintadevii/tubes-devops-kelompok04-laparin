@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -6,10 +5,18 @@ pipeline {
         skipDefaultCheckout(true)
     }
 
+    parameters {
+        choice(
+            name: 'TARGET',
+            choices: ['staging', 'production'],
+            description: 'Pilih environment deployment (staging: 8001, production: 8000)'
+        )
+    }
+
     environment {
         DOCKERHUB_USER = 'shintadevi'
-        IMAGE_NAME = 'laparin'
-        IMAGE_TAG = "${BUILD_NUMBER}"
+        IMAGE_NAME     = 'laparin'
+        IMAGE_TAG      = "${BUILD_NUMBER}"
     }
 
     stages {
@@ -20,7 +27,6 @@ pipeline {
             }
         }
 
-        
         stage('Test') {
             steps {
                 sh '''
@@ -40,7 +46,6 @@ pipeline {
                 junit testResults: 'reports/junit.xml'
             }
         }
-
 
         stage('Build Image') {
             steps {
@@ -91,14 +96,26 @@ pipeline {
                     sh '''
                         cp "$ENV_FILE" .env
 
+                        if [ "$TARGET" = "production" ]; then
+                            export COMPOSE_PROJECT_NAME="laparin-production"
+                            export APP_PORT="8000"
+                            export POSTGRES_DB="laparin_prod"
+                            export NODE_ENV="production"
+                        else
+                            export COMPOSE_PROJECT_NAME="laparin-staging"
+                            export APP_PORT="8001"
+                            export POSTGRES_DB="laparin_staging"
+                            export NODE_ENV="staging"
+                        fi
+
                         export DOCKERHUB_USER="$DOCKER_USER"
                         export IMAGE_TAG="${BUILD_NUMBER}"
 
                         echo "$DOCKER_TOKEN" | docker login \
                             -u "$DOCKER_USER" --password-stdin
 
-                        docker compose pull app
-                        docker compose up -d --no-build
+                        docker compose -p "$COMPOSE_PROJECT_NAME" pull app
+                        docker compose -p "$COMPOSE_PROJECT_NAME" up -d --no-build
 
                         docker logout
                     '''
@@ -109,18 +126,24 @@ pipeline {
         stage('Smoke Test') {
             steps {
                 sh '''
+                    if [ "$TARGET" = "production" ]; then
+                        APP_PORT="8000"
+                    else
+                        APP_PORT="8001"
+                    fi
+
                     for attempt in $(seq 1 12); do
                         if curl --fail --silent \
-                            http://host.docker.internal:8000/health; then
-                            echo "Smoke test berhasil"
+                            http://host.docker.internal:${APP_PORT}/health; then
+                            echo "Smoke test berhasil pada environment ${TARGET} (port ${APP_PORT})"
                             exit 0
                         fi
 
-                        echo "Menunggu aplikasi siap..."
+                        echo "Menunggu aplikasi ${TARGET} siap di port ${APP_PORT}..."
                         sleep 5
                     done
 
-                    echo "Smoke test gagal"
+                    echo "Smoke test gagal pada environment ${TARGET}"
                     exit 1
                 '''
             }
@@ -130,6 +153,12 @@ pipeline {
     post {
         always {
             sh 'rm -f .env'
+        }
+        success {
+            echo "Pipeline sukses: aplikasi ter-deploy ke ${params.TARGET}"
+        }
+        failure {
+            echo "Pipeline gagal: cek stage yang merah"
         }
     }
 }

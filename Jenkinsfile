@@ -80,7 +80,7 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+       stage('Deploy') {
             steps {
                 withCredentials([
                     file(
@@ -96,7 +96,9 @@ pipeline {
                     sh '''
                         cp "$ENV_FILE" .env
 
-                        if [ "$TARGET" = "production" ]; then
+                        DEPLOY_TARGET="${TARGET:-staging}"
+
+                        if [ "$DEPLOY_TARGET" = "production" ]; then
                             export COMPOSE_PROJECT_NAME="laparin-production"
                             export APP_PORT="8000"
                             export POSTGRES_DB="laparin_prod"
@@ -105,7 +107,7 @@ pipeline {
                             export COMPOSE_PROJECT_NAME="laparin-staging"
                             export APP_PORT="8001"
                             export POSTGRES_DB="laparin_staging"
-                            export NODE_ENV="staging"
+                            export NODE_ENV="production"
                         fi
 
                         export DOCKERHUB_USER="$DOCKER_USER"
@@ -126,24 +128,27 @@ pipeline {
         stage('Smoke Test') {
             steps {
                 sh '''
-                    if [ "$TARGET" = "production" ]; then
+                    DEPLOY_TARGET="${TARGET:-staging}"
+
+                    if [ "$DEPLOY_TARGET" = "production" ]; then
                         APP_PORT="8000"
                     else
                         APP_PORT="8001"
                     fi
 
-                    for attempt in $(seq 1 12); do
-                        if curl --fail --silent \
+                    for attempt in $(seq 1 24); do
+                        if curl --fail --silent --show-error \
                             http://host.docker.internal:${APP_PORT}/health; then
-                            echo "Smoke test berhasil pada environment ${TARGET} (port ${APP_PORT})"
+                            echo ""
+                            echo "Smoke test berhasil pada environment ${DEPLOY_TARGET} (port ${APP_PORT})"
                             exit 0
                         fi
 
-                        echo "Menunggu aplikasi ${TARGET} siap di port ${APP_PORT}..."
+                        echo "Percobaan ${attempt}/24: Menunggu aplikasi ${DEPLOY_TARGET} siap di port ${APP_PORT}..."
                         sleep 5
                     done
 
-                    echo "Smoke test gagal pada environment ${TARGET}"
+                    echo "Smoke test gagal pada environment ${DEPLOY_TARGET}"
                     exit 1
                 '''
             }

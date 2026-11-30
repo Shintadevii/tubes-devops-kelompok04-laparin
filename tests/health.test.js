@@ -38,4 +38,4 @@ describe('GET /health', () => {
 });
 
 // === SAKLAR DEMO QUALITY GATE (HAPUS '//' UNTUK GAGAL, PASANG '//' UNTUK PULIH) ===
-test('Simulasi Quality Gate: sengaja gagal untuk membuktikan pipeline berhenti di stage Test', () => { expect(1).toBe(2); });
+//test('Simulasi Quality Gate: sengaja gagal untuk membuktikan pipeline berhenti di stage Test', () => { expect(1).toBe(2); });

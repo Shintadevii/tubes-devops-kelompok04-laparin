@@ -24,6 +24,7 @@ COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node package.json package-lock.json* knexfile.js ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node db ./db
+COPY --chown=node:node public ./public
 COPY --chown=node:node --chmod=755 docker-entrypoint.sh ./
 # Bersihkan karakter CRLF (aman jika ada anggota tim yang memakai Windows)
 RUN sed -i 's/\r$//' docker-entrypoint.sh

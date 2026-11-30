@@ -23,8 +23,11 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --chown=node:node --from=deps /app/node_modules ./node_modules
 COPY --chown=node:node package.json package-lock.json* knexfile.js ./
+
 COPY --chown=node:node src ./src
 COPY --chown=node:node db ./db
+COPY --chown=node:node public ./public
+
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

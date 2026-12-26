@@ -167,3 +167,5 @@ dialog h2 { font-size: 1.3rem; }
   .menu-row .price { grid-column: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+.menu-photo { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; }

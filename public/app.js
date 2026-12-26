@@ -131,7 +131,7 @@ function menuRow(m) {
   const left = m.daily_stock - inCart;
   const cls = m.daily_stock === 0 ? 'out' : m.daily_stock <= 5 ? 'low' : '';
   return `<div class="menu-row">
-    <div><div class="menu-name">${esc(m.name)}</div><div class="menu-desc">${esc(m.description || '')}</div></div>
+    <div>${m.image_url ? `<img class="menu-photo" src="${esc(m.image_url)}" alt="${esc(m.name)}">` : ''}<div class="menu-name">${esc(m.name)}</div><div class="menu-desc">${esc(m.description || '')}</div></div>
     <div style="text-align:right"><div class="price">${rupiah(m.price)}</div><span class="stock ${cls}">${m.daily_stock === 0 ? 'habis' : 'stok ' + m.daily_stock}</span></div>
     <div class="menu-actions"><button class="btn small" data-add="${m.id}" ${left <= 0 ? 'disabled' : ''}>${m.daily_stock === 0 ? 'Habis' : 'Tambah'}</button></div>
   </div>`;
@@ -365,15 +365,34 @@ async function renderMenuPanel(tenant) {
         <td class="num">${rupiah(m.price)}</td>
         <td class="num">${m.daily_stock}</td>
         <td>${m.is_active ? '<span class="badge SIAP">aktif</span>' : '<span class="badge">nonaktif</span>'}</td>
-        <td><span class="actions"><button class="btn ghost small" data-me="${m.id}">Ubah</button><button class="btn danger small" data-md="${m.id}">Hapus</button></span></td>
+        <td><span class="actions"><button class="btn ghost small" data-mf="${m.id}">Foto</button><button class="btn ghost small" data-me="${m.id}">Ubah</button><button class="btn danger small" data-md="${m.id}">Hapus</button></span></td>
       </tr>`).join('') || '<tr><td colspan="5" class="empty">Belum ada menu.</td></tr>'}</tbody>
     </table></div>`;
   panel.querySelector('#addMenu').onclick = () => menuForm(tenant, null);
+  panel.querySelectorAll('[data-mf]').forEach((b) => b.onclick = () => pickPhoto(Number(b.dataset.mf)));
   panel.querySelectorAll('[data-me]').forEach((b) => b.onclick = () => menuForm(tenant, menus.find((m) => m.id === Number(b.dataset.me))));
   panel.querySelectorAll('[data-md]').forEach((b) => b.onclick = async () => {
     if (!confirm('Hapus menu ini? Jika sudah pernah dipesan, nonaktifkan saja.')) return;
     try { await api('DELETE', `/api/menus/${b.dataset.md}`); toast('Menu dihapus'); renderKelola(); } catch (e) { fail(e); }
   });
+}
+
+function pickPhoto(menuId) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp';
+  input.onchange = async () => {
+    const body = new FormData();
+    body.append('photo', input.files[0]);
+    try {
+      const res = await fetch(`/api/menus/${menuId}/image`, { method: 'POST', body });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || `Unggah gagal (${res.status})`);
+      toast('Foto tersimpan di Azure Blob Storage');
+      renderKelola();
+    } catch (e) { fail(e); }
+  };
+  input.click();
 }
 
 function menuForm(tenant, m) {

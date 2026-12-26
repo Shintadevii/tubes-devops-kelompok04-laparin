@@ -1,10 +1,23 @@
 const express = require('express');
+const multer = require('multer');
+const { uploadMenuImage } = require('../services/blobStorage');
 const db = require('../db');
 const asyncHandler = require('../utils/asyncHandler');
 const { HttpError } = require('../utils/httpError');
 const v = require('../utils/validate');
 
 const router = express.Router();
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
+
+function receivePhoto(req, res, next) {
+  upload.single('photo')(req, res, (err) => {
+    if (!err) return next();
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    next(new HttpError(tooBig ? 413 : 400, tooBig ? 'Ukuran foto maksimal 2 MB' : 'Unggahan tidak valid', 'INVALID_IMAGE'));
+  });
+}
+
 
 // Katalog untuk pelanggan: semua menu aktif dari tenant yang buka.
 router.get('/', asyncHandler(async (req, res) => {
@@ -50,6 +63,17 @@ router.delete('/:id', asyncHandler(async (req, res) => {
   const n = await db('menus').where('id', v.parseId(req.params.id)).del();
   if (!n) throw new HttpError(404, 'Menu tidak ditemukan', 'NOT_FOUND');
   res.status(204).end();
+}));
+
+// Unggah foto menu ke Azure Blob Storage, URL-nya disimpan di database
+router.post('/:id/image', receivePhoto, asyncHandler(async (req, res) => {
+  const id = v.parseId(req.params.id);
+  if (!req.file) throw new HttpError(400, 'File foto wajib diisi', 'INVALID_IMAGE');
+  if (!await db('menus').where('id', id).first()) throw new HttpError(404, 'Menu tidak ditemukan', 'NOT_FOUND');
+  const imageUrl = await uploadMenuImage(id, req.file.buffer);
+  const [row] = await db('menus').where('id', id)
+    .update({ image_url: imageUrl, updated_at: db.fn.now() }).returning('*');
+  res.json({ data: row });
 }));
 
 module.exports = router;

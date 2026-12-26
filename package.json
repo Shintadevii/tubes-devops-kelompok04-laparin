@@ -10,12 +10,14 @@
     "seed": "knex seed:run"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
+    "@azure/storage-blob": "^12.34.0",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "knex": "^3.1.0",
+    "multer": "^2.5.0",
     "pg": "^8.13.1"
   },
   "devDependencies": {
@@ -23,7 +25,7 @@
     "jest-junit": "^17.0.0",
     "supertest": "^7.0.0"
   },
-    "jest": {
+  "jest": {
     "testEnvironment": "node",
     "collectCoverageFrom": [
       "src/**/*.js"

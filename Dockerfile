@@ -1,6 +1,6 @@
 # STAGE 1: Test & Quality Gate (Dijalankan di CI/CD)
 # Perintah: docker build --target test -t laparin:test .
-FROM node:20.18-alpine AS test
+FROM node:22-alpine AS test
 WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci
@@ -9,14 +9,14 @@ RUN npm test
 
 # STAGE 2: Production Dependencies Builder
 # Tujuan: Mengunduh HANYA library produksi (mengabaikan devDependencies)
-FROM node:20.18-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # STAGE 3: Production Runtime (Final Image)
 # Tujuan: Image ramping, aman (non-root), dan siap melayani traffic production
-FROM node:20.18-alpine AS production
+FROM node:22-alpine AS production
 ENV NODE_ENV=production
 RUN mkdir -p /app && chown -R node:node /app
 WORKDIR /app

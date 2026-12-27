@@ -6,6 +6,9 @@ const connection = {
   user: process.env.POSTGRES_USER || 'laparin',
   password: process.env.POSTGRES_PASSWORD || 'laparin',
   database: process.env.POSTGRES_DB || 'laparin',
+  ssl: process.env.DB_HOST && process.env.DB_HOST.includes('azure.com')
+    ? { rejectUnauthorized: false }
+    : false,
 };
 
 const config = {
